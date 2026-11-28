@@ -121,7 +121,7 @@ See [infrastructure/README.md](infrastructure/README.md) for setup and operation
 - Legacy Gist and Claude API keys are removed from LocalStorage on start-up
 - `terraform plan` shows no changes after the cutover
 
-The root `index.html` is the previous single-file app (v2.2.0). It is kept for rollback and is no longer deployed.
+The previous single-file app was removed from this repository after the cutover. Its last deployed version is in the `v3.0.0` tag (`git show v3.0.0:index.html`) and is kept as a previous object version in the frontend bucket.
 
 </details>
 

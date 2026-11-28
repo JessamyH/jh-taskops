@@ -203,9 +203,10 @@ terraform output -raw frontend_distribution_id
 terraform output -raw frontend_deploy_role_arn
 ```
 
-`index.html` at the root of this repository is the previous single-file version of the
-app. It is kept for rollback only and is not deployed. To confirm a deployment, check the
-upload time and latest invalidation:
+The previous single-file app is no longer in this repository. Its last deployed version
+is in the `v3.0.0` tag (`git show v3.0.0:index.html`), and bucket versioning keeps it as a
+previous object version. To confirm a deployment, check the upload time and latest
+invalidation:
 
 ```sh
 aws s3 ls s3://jh-taskops-frontend/
