@@ -36,21 +36,26 @@ Key decisions:
 
 ## CI/CD
 
+Infrastructure and application are deployed by separate pipelines, each with its own role.
+
 ```mermaid
 flowchart LR
-    Dev([Developer]) -->|Pull request| PR[fmt, validate, plan]
-    PR --> PlanRole[Plan role<br/>read-only]
-    Dev -->|Merge| Main[main]
-    Main --> ApplyRole[Apply role]
-    ApplyRole -->|terraform apply| Infra[AWS resources]
-    Main -->|Sync index.html| S3[(Frontend bucket)]
-    Main -->|Invalidate cache| CF[CloudFront]
+    subgraph Infra[jh-taskops: infrastructure]
+        PR[Pull request<br/>fmt, validate, plan] --> PlanRole[Plan role<br/>read-only]
+        Main[main] --> ApplyRole[Apply role]
+    end
+    subgraph App[jh-task-tracker-app: application]
+        AppMain[main<br/>tests, privacy check] --> DeployRole[Frontend deploy role]
+    end
+    ApplyRole -->|terraform apply| AWS[AWS resources]
+    DeployRole -->|Sync files| S3[(Frontend bucket)]
+    DeployRole -->|Invalidate cache| CF[CloudFront]
 ```
 
 - **No stored credentials:** GitHub Actions assumes short-lived AWS roles through OIDC. No access keys exist in GitHub or in the repository history.
-- **Separate roles:** a read-only Plan role runs on pull requests; the Apply role trusts only `main`.
+- **Separate roles:** a read-only Plan role runs on pull requests; the Apply role trusts only `main` of this repository. The frontend deploy role trusts only `main` of the app repository and can only upload files and invalidate the cache. It cannot read Terraform state.
 - **On pull requests:** `terraform fmt -check`, `terraform validate` and `terraform plan`.
-- **On merge to main:** `terraform apply`, sync `index.html` to S3, invalidate the CloudFront cache.
+- **On merge to main:** `terraform apply`. The app repository deploys the frontend on its own merges to main.
 - **IAM changes** are applied locally with an admin profile before merging, because the Apply role cannot modify IAM.
 
 See [infrastructure/README.md](infrastructure/README.md) for setup and operations.

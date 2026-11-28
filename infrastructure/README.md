@@ -98,13 +98,44 @@ The earlier bootstrap counts describe each incremental step, not a fresh deploym
 `github-apply-role.tf` trusts only this repository's main-branch subject, without a GitHub
 environment. It shares the Plan role's read and lock permissions and adds state writes
 and updates to the existing frontend bucket configuration, distribution, and OAC.
-It can also upload and delete objects in the frontend bucket and create CloudFront
-invalidations for the frontend distribution.
+It cannot upload frontend files or invalidate the CloudFront cache; the frontend deploy
+role below does that.
 Its ARN is `arn:aws:iam::956519721376:role/jh-taskops-prod-terraform-apply`.
 
 This role cannot modify IAM/OIDC permissions, create replacement website resources,
 or manage the associated WAF Web ACL. IAM/OIDC changes require the local administrative
 profile; additional deployment capabilities require explicitly extending the policy.
+
+## Frontend deploy role
+
+`github-frontend-deploy-role.tf` defines `jh-taskops-prod-frontend-deploy`, which the
+private `jh-task-tracker-app` repository assumes through the same GitHub OIDC provider.
+It trusts only that repository's `main` branch, using the default immutable subject
+`repo:JessamyH@173381663/jh-task-tracker-app@1475012375:ref:refs/heads/main`. Confirm the
+prefix before changing it:
+
+```sh
+gh api repos/JessamyH/jh-task-tracker-app/actions/oidc/customization/sub
+```
+
+The role can list the frontend bucket, upload and delete objects in it, and create and
+read CloudFront invalidations for the frontend distribution. It has no access to Terraform
+state, bucket or distribution configuration, or IAM. The Plan role can read it, so plans
+see drift. Like the other roles, it is created and changed locally with the
+administrative profile, before merging:
+
+```sh
+terraform plan -target=aws_iam_role.frontend_deploy \
+  -target=aws_iam_role_policy.frontend_deploy \
+  -target=aws_iam_role_policy.terraform_plan \
+  -target=aws_iam_role_policy.terraform_apply -out=frontend-deploy.tfplan
+terraform apply frontend-deploy.tfplan
+```
+
+Expect 2 additions (role and inline policy) and 2 in-place changes: the Plan policy gains
+read access to the new role, and the Apply policy loses its object upload and invalidation
+statements. Website resources do not change. The role ARN is in the
+`frontend_deploy_role_arn` output.
 
 ## Custom domain certificate
 
@@ -145,7 +176,7 @@ PRs targeting main run formatting and validation without AWS credentials. Intern
 also assume the Plan role through OIDC, log the AWS identity, and run a remote-state plan.
 Fork PRs and Dependabot PRs do not run the AWS plan job.
 
-Infrastructure, `index.html`, and workflow changes pushed to main automatically assume
+Infrastructure and workflow changes pushed to main automatically assume
 the Apply role, create a saved plan, and apply that exact plan in the same job. Review changes before
 merging. Manual workflow dispatch on main also runs deployment; dispatch on other
 branches runs validation only. There is no GitHub environment attached to these jobs,
@@ -160,15 +191,21 @@ cannot grant or modify IAM permissions.
 
 ## Frontend deployment
 
-After the apply job succeeds on main, the `deploy-frontend` job assumes the Apply role,
-reads the `frontend_bucket_name` and `frontend_distribution_id` outputs from
-`outputs.tf`, and syncs `index.html` to the frontend bucket. `--delete` is limited to
-the included file, so other bucket objects are left untouched. The job then invalidates
-`/*` on CloudFront and waits for the invalidation to complete, so a passing job means
-the new version is being served.
+This repository no longer deploys the frontend. The app is built and deployed from the
+private `jh-task-tracker-app` repository, which assumes the frontend deploy role on pushes
+to its `main` branch, syncs its files to the bucket, then invalidates `/*` on CloudFront and
+waits for the invalidation to complete. It reads the bucket name and distribution ID from
+repository variables, because the role cannot read Terraform state:
 
-The frontend job uses its own concurrency group, separate from Terraform operations.
-To confirm a deployment, check the upload time and latest invalidation:
+```sh
+terraform output -raw frontend_bucket_name
+terraform output -raw frontend_distribution_id
+terraform output -raw frontend_deploy_role_arn
+```
+
+`index.html` at the root of this repository is the previous single-file version of the
+app. It is kept for rollback only and is not deployed. To confirm a deployment, check the
+upload time and latest invalidation:
 
 ```sh
 aws s3 ls s3://jh-taskops-frontend/
