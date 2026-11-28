@@ -2,17 +2,18 @@
 
 A personal task and planning app, deployed on AWS with infrastructure as code and automated CI/CD.
 
-> **Status:** Phase 2.1 complete.
+> **Status:** Phase 3 complete. The live app is v3.0.0.
 
 **Live:** https://taskops.jessamyh.com
 
-JH TaskOps builds on [JH Task Tracker](https://github.com/JessamyH/jh-task-tracker). The app itself is a single static page; this repository focuses on how it is hosted, secured and delivered on AWS.
+JH TaskOps builds on [JH Task Tracker](https://github.com/JessamyH/jh-task-tracker). The app is a static single-page web app, built and deployed from its own private repository. This repository focuses on how it is hosted, secured and delivered on AWS.
 
 ## Features
 
-- Task management with a weekly calendar view
-- Data stored in the browser (LocalStorage), with optional sync through GitHub Gist
-- AI features using your own Claude API key
+- Projects, a daily list, a weekly calendar, a Pomodoro focus log and weekly reports
+- Data stays in the browser (LocalStorage), with export and import for backups
+- Demo mode with realistic sample data: open https://taskops.jessamyh.com/?demo=1 or select **Try Demo**. Demo data is kept in memory and never mixes with real data.
+- No backend: there are no accounts, and nothing is sent to a server
 
 ## Architecture
 
@@ -22,8 +23,6 @@ flowchart LR
     CFDNS -->|CNAME| CF[CloudFront<br/>HTTPS, TLS 1.2+]
     ACM[ACM certificate<br/>us-east-1] --> CF
     CF -->|Origin access control| S3[(Private S3 bucket)]
-    User -.->|Optional sync| GH[GitHub Gist API]
-    User -.->|Optional AI| AI[Claude API]
 ```
 
 Key decisions:
@@ -67,6 +66,7 @@ See [infrastructure/README.md](infrastructure/README.md) for setup and operation
 | 1 | Frontend on private S3 behind CloudFront over HTTPS |
 | 2 | Terraform import, remote state, GitHub Actions with OIDC |
 | 2.1 | Custom domain with ACM and Cloudflare |
+| 3 | Standalone app (v3.0.0) deployed from its own repository, with separate infrastructure and application pipelines |
 
 <details>
 <summary>Phase 1 verification</summary>
@@ -106,6 +106,22 @@ See [infrastructure/README.md](infrastructure/README.md) for setup and operation
 - HTTP redirects to HTTPS
 - Validation CNAME retained for auto-renewal
 - `terraform plan` shows no changes
+
+</details>
+
+<details>
+<summary>Phase 3 verification</summary>
+
+**Done when:** the standalone app is deployed from its own repository through a dedicated least-privilege role, this repository only manages infrastructure, and `terraform plan` shows no changes.
+
+- Frontend deploy role trusts only the app repository's `main` branch and can only upload files and invalidate the cache
+- Apply role no longer uploads frontend files; the IAM policy simulator confirms both roles' limits
+- App pipeline runs tests and a privacy check on every pull request, and deploys, invalidates and smoke-tests on merge to main
+- New visitors start with an empty workspace; demo mode shows only sample data and never touches LocalStorage
+- Legacy Gist and Claude API keys are removed from LocalStorage on start-up
+- `terraform plan` shows no changes after the cutover
+
+The root `index.html` is the previous single-file app (v2.2.0). It is kept for rollback and is no longer deployed.
 
 </details>
 
