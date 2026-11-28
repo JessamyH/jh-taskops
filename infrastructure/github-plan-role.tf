@@ -117,6 +117,7 @@ resource "aws_iam_role_policy" "terraform_plan" {
         Resource = [
           aws_iam_role.terraform_plan.arn,
           aws_iam_role.terraform_apply.arn,
+          aws_iam_role.frontend_deploy.arn,
         ]
       },
     ]

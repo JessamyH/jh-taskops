@@ -26,6 +26,7 @@ resource "aws_iam_role_policy" "terraform_apply" {
 
   # Share plan read/lock access, then add writes for the existing website resources.
   # IAM/OIDC permission changes continue to use the local administrative profile.
+  # Frontend files are deployed by the app repository's frontend_deploy role.
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat(jsondecode(aws_iam_role_policy.terraform_plan.policy).Statement, [
@@ -74,21 +75,6 @@ resource "aws_iam_role_policy" "terraform_apply" {
           "ForAllValues:StringEquals" = { "acm:DomainNames" = [var.domain_name] }
           StringEquals                = { "acm:ValidationMethod" = "DNS" }
         }
-      },
-      {
-        Sid      = "SyncFrontendObjects"
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:DeleteObject"]
-        Resource = "${aws_s3_bucket.frontend.arn}/*"
-      },
-      {
-        Sid    = "InvalidateFrontendCache"
-        Effect = "Allow"
-        Action = [
-          "cloudfront:CreateInvalidation",
-          "cloudfront:GetInvalidation",
-        ]
-        Resource = aws_cloudfront_distribution.frontend.arn
       },
     ])
   })

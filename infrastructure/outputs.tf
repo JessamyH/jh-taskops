@@ -18,6 +18,11 @@ output "certificate_arn" {
   value       = aws_acm_certificate.frontend.arn
 }
 
+output "frontend_deploy_role_arn" {
+  description = "Role the app repository assumes through GitHub OIDC to deploy the frontend."
+  value       = aws_iam_role.frontend_deploy.arn
+}
+
 output "cloudfront_domain_name" {
   description = "Target for the taskops CNAME in Cloudflare."
   value       = aws_cloudfront_distribution.frontend.domain_name
