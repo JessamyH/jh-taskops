@@ -6,7 +6,9 @@ A personal task and planning app, deployed on AWS with infrastructure as code an
 
 **Live:** https://taskops.jessamyh.com
 
-JH TaskOps builds on [JH Task Tracker](https://github.com/JessamyH/jh-task-tracker). The app is a static single-page web app, built and deployed from its own private repository. This repository focuses on how it is hosted, secured and delivered on AWS.
+JH TaskOps builds on [JH Task Tracker](https://github.com/JessamyH/jh-task-tracker). The latest frontend is adapted from the version developed for the Anna platform and runs as a standalone web application.
+
+The application is maintained and deployed from a separate private repository. This repository focuses on how it is hosted, secured and delivered on AWS.
 
 ## Features
 
